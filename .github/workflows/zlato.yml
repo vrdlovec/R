@@ -1,0 +1,39 @@
+# Každý pracovní den v 15:30 UTC (16:30 / 17:30 v Praze), tedy po vyhlášení
+# kurzu ČNB ve 14:30. O víkendu se zlato neobchoduje a ČNB kurz nevyhlašuje.
+# Ručně jde spustit v záložce Actions → Cena zlata → Run workflow.
+name: Cena zlata
+
+on:
+  schedule:
+    - cron: '30 15 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zlato
+  cancel-in-progress: false
+
+jobs:
+  aktualizace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: python .github/zlato.py
+
+      - name: Commit, pokud se číslo změnilo
+        run: |
+          if git diff --quiet; then
+            echo "Beze změny."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "Zhodnocení zlata k $(TZ=Europe/Prague date +%-d.\ %-m.\ %Y)"
+          git push
